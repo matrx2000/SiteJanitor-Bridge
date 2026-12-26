@@ -49,10 +49,11 @@ SiteJanitor Bridge is the OpenCode end of a connection with two ends:
 
 The model makes every decision; the add-in only carries out what it is asked.
 
-**Status:** the connection works and one tool exists, `web_status`. The tools that search, read
-and operate pages come in the next phases (see [Tools](#tools)). The add-in's side ("OpenCode
-mode") is finished and its messages match the plugin's. The plugin has so far been checked
-against a stand-in for the add-in, not yet against the add-in in a real browser.
+**Status:** the connection works, and the model can search the web, open pages and read them in
+your browser (`web_status`, `web_search`, `web_open`, `web_read`). The tools that click, type and
+take pictures come in the next phases (see [Tools](#tools)). The add-in's side ("OpenCode mode")
+is finished and its messages match the plugin's. The connection has been checked against the
+add-in in a real browser; the search, open and read tools so far against a stand-in for it.
 
 ## Warning: you are responsible for what your model does
 
@@ -152,8 +153,8 @@ A connection is turned away when:
 
 ## What happens on a tool call
 
-This is the design for the tools of the next phases. Today only `web_status` exists, and it
-answers from the plugin itself without asking the add-in.
+This is how `web_search`, `web_open` and `web_read` work today, and the design for the tools of
+the next phases. The permission question belongs to those: nothing that exists today acts on a page.
 
 ```mermaid
 sequenceDiagram
@@ -194,10 +195,10 @@ a namespace `browser` of its own, for its built-in browser pane.
 
 | Tool | What it does for the model | Asks you first | State |
 |---|---|---|---|
-| `web_status` | Says whether the browser is connected: `connected`, `disconnected`, `wrong token` or `not listening`, and what to do about it. | no | works |
-| `web_search` | Searches the web and returns titles, URLs and snippets. | no | planned, phase 2 |
-| `web_open` | Opens a URL (`http` and `https` only) in a tab owned by OpenCode. | no | planned, phase 2 |
-| `web_read` | Returns a page's cleaned text in pieces of about 3,000 tokens, keeping headings, code, tables and links. | no | planned, phase 2 |
+| `web_status` | Says whether the browser is connected: `connected`, `disconnected`, `wrong token` or `not listening`, and what to do about it. When it is connected: whether the add-in may read pages, and which tabs are open. | no | works |
+| `web_search` | Searches the web in a tab of OpenCode's browser window and returns titles, URLs and snippets, without adverts. | no | works |
+| `web_open` | Opens a URL (`http` and `https` only) in a new tab of OpenCode's browser window. | no | works |
+| `web_read` | Returns a page's cleaned text in pieces of about 3,000 tokens, keeping headings, code, tables and links. Takes a tab, or a URL that it opens first. | no | works |
 | `web_elements` | Lists what can be clicked on the page, each with a short ID. | no | planned, phase 3 |
 | `web_act` | Clicks, types, scrolls, moves the cursor or presses a key. | yes | planned, phase 3 |
 | `web_extract` | Pulls data out of a page as JSON, by selector or by fields. | no | planned, phase 3 |
@@ -205,7 +206,11 @@ a namespace `browser` of its own, for its built-in browser pane.
 | `web_snapshot` | A screenshot of the page, if the model can read images. | no | planned, phase 4 |
 | Research command | Makes the model search, read up to 10 pages, keep notes in a file and answer with a URL for each claim. | no | planned, phase 5 |
 
-Rules the tools will keep to: they work in tabs opened for OpenCode and leave your other tabs
+The tools work in a browser window of OpenCode's own, which the add-in opens with the first
+search or the first page. That window is where you watch the model work: the search tab is used
+again for every search, each opened page gets a tab, and at most 12 tabs are kept.
+
+Rules the tools keep to: they work in tabs opened for OpenCode and leave your other tabs
 alone; a CAPTCHA is reported as `NEEDS_USER` and left to you; passwords are never typed, and
 cookies, saved passwords and password fields are never returned.
 
@@ -251,27 +256,54 @@ Ask the model: "Call the tool web_status." The answer should begin with `disconn
 the port, 8765. That means the plugin is loaded and waits for the browser. If the model says it
 has no such tool, the path in step 2 is wrong or OpenCode was not started again.
 
-### 4. Copy the token
+### 4. Find the plugin's settings file
 
-On its first start the plugin made the file `~/.config/opencode/sitejanitor-bridge.json`:
+The plugin has no settings screen. Its port and its token are in one file, which the plugin made
+on its first start:
+
+| System | File |
+|---|---|
+| Linux, macOS | `~/.config/opencode/sitejanitor-bridge.json` |
+| Windows | `C:\Users\<you>\.config\opencode\sitejanitor-bridge.json` |
+
+On Windows, `notepad $env:USERPROFILE\.config\opencode\sitejanitor-bridge.json` in PowerShell
+opens it. It looks like this:
 
 ```json
-{ "port": 8765, "token": "..." }
+{
+  "about": "SiteJanitor Bridge (OpenCode plugin). ...",
+  "port": 8765,
+  "token": "kT3vQ9...your-own-token...x7Lw"
+}
 ```
 
-Copy the value of `token`. The file is outside every project, so the token cannot end up in Git.
+The file is outside every project, so the token cannot end up in Git.
 
-### 5. Switch on OpenCode mode in SiteJanitor
+### 5. Give both sides the same token
 
-In the browser, open SiteJanitor, go to its **Settings** tab and find **OpenCode mode**:
+The plugin and the add-in must hold the same token. Which side it comes from does not matter.
+First, in the browser, open SiteJanitor, go to its **Settings** tab and find **OpenCode mode**:
 
 1. Tick **OpenCode mode**. Allow SiteJanitor on every site when it asks: without that it can open
    pages for the model but not read them.
 2. **Port:** 8765, unless you changed it in the file.
-3. **Token:** paste the one from step 4.
 
-The card should now say "Connected to OpenCode." You can also do it the other way round: press
-*New token* and *Copy* in SiteJanitor, and put that token into the file in place of the old one.
+Then do one of these:
+
+- **From the plugin to the add-in:** copy the value of `token` from the settings file, without
+  the quotes, and paste it into the field **Token** in SiteJanitor.
+- **From the add-in to the plugin:** press *New token* and *Copy* in SiteJanitor. In the settings
+  file, replace the value of `token` with it, keep the quotes around it, and save:
+
+  ```json
+  "token": "paste-the-token-from-sitejanitor-here"
+  ```
+
+  The token needs at least 16 characters and no spaces.
+
+OpenCode does not have to be started again: the plugin reads the file each time the add-in
+connects, and the add-in tries again by itself within half a minute. The card in SiteJanitor
+should then say "Connected to OpenCode."
 
 ### 6. Check the connection
 
@@ -280,12 +312,22 @@ Ask the model for `web_status` again. It should begin with `connected` and name 
 Only one OpenCode at a time can hold the port. If the desktop app and a terminal OpenCode run
 together, the second one answers `not listening`.
 
+### 7. Watch it work
+
+Ask the model something that needs the web and name the browser, for example: "Search the web in
+my browser for the latest PySide6 release notes and read the first result." A second browser
+window opens: the search runs in its first tab and each page the model reads gets a tab of its
+own. Your own windows and tabs are left alone.
+
+OpenCode has web tools of its own, which fetch pages without any browser. When nothing happens
+in the browser window, the model used one of those: see [Troubleshooting](#troubleshooting).
+
 ### Settings
 
 | What | Where | Default |
 |---|---|---|
 | Port | `port` in the settings file, or the environment variable `SITEJANITOR_BRIDGE_PORT` | 8765 |
-| Token | `token` in the settings file. At least 16 characters, no spaces. Delete the file to get a new one. | made on first start |
+| Token | `token` in the settings file (see [step 4](#4-find-the-plugins-settings-file)). At least 16 characters, no spaces. Paste the add-in's token there, or delete the file to get a new one. | made on first start |
 
 ## Safety
 
@@ -305,9 +347,12 @@ the plugin itself does to keep the connection safe:
 | It says | Meaning | What to do |
 |---|---|---|
 | `disconnected` | The plugin is listening and no add-in is connected. | Open the browser. Switch on "OpenCode mode" in SiteJanitor with the port and token from the settings file. |
-| `wrong token` | An add-in tried to connect with another token. | Copy the token from the settings file into the add-in. It connects by itself within half a minute. |
+| `wrong token` | An add-in tried to connect with another token. | Make both sides hold the same token ([step 5](#5-give-both-sides-the-same-token)): copy it from the settings file into the add-in, or from the add-in into the settings file. The add-in connects by itself within half a minute. |
 | `not listening` | The port is held by another program, usually a second OpenCode with this plugin. | Close the other one, or set another port in the settings file and in the add-in. |
 | The model answers without calling the tool | A small model sometimes makes up a tool result. | Look for the tool call in OpenCode's output. Ask again, or say "you must call the tool". |
+| The model finds things on the web, and nothing happens in the browser | It used OpenCode's own web tools, which fetch pages without a browser, and not `web_search` or `web_read`. | Look at which tool was called in OpenCode's output. Say "in my browser", or name the tool: "use web_search". |
+| `NO_ACCESS` | The add-in may open pages but not read them. | In SiteJanitor, choose "On every site, automatically" on the Settings tab. `web_status` says whether this is so. |
+| `NEEDS_USER` | A check for robots (CAPTCHA) is in the way. | Solve it yourself in OpenCode's browser window, in the tab that came to the front, then let the model try again. |
 
 The plugin's own messages are in OpenCode's log, each starting with `[sitejanitor-bridge]`.
 
@@ -332,11 +377,13 @@ project.
 
 | File | What is in it |
 |---|---|
-| `.opencode/plugins/sitejanitor-bridge/index.ts` | The plugin: its tools. |
+| `.opencode/plugins/sitejanitor-bridge/index.ts` | The plugin: tells OpenCode about the tools. |
+| `.opencode/plugins/sitejanitor-bridge/tools.ts` | The tools: what each asks the add-in for, and how the answer is written for the model. |
 | `.opencode/plugins/sitejanitor-bridge/bridge.ts` | The listener, the connection, requests and their answers. |
 | `.opencode/plugins/sitejanitor-bridge/protocol.ts` | The messages. The one file to change when the add-in's side is final. |
 | `.opencode/plugins/sitejanitor-bridge/settings.ts` | The port and the token. |
 | `test/bridge.test.ts` | Tests of the listener against a stand-in. |
+| `test/tools.test.ts` | Tests of the tools: what they ask for and what the model gets. |
 | `tools/standin-addon.ts` | A stand-in for the add-in, to try the plugin without a browser. |
 | `INTEGRATION_NOTES.md` | What was found in the add-in and in OpenCode before the work began. |
 | `assets/logo.svg` | The logo at the top of this page. |
@@ -354,7 +401,8 @@ $env:BUN_BE_BUN = $null
 ```
 
 To try the plugin without a browser, start OpenCode in this folder and, in a second terminal, the
-stand-in. It connects with the token from the settings file and answers the action `echo`:
+stand-in. It connects with the token from the settings file and answers the action `echo` only,
+so `web_status` says `connected` and the other tools answer `BAD_REQUEST`:
 
 ```powershell
 $env:BUN_BE_BUN = '1'
