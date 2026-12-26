@@ -5,3 +5,6 @@ node_modules/
 # (~/.config/opencode/sitejanitor-bridge.json); this is for copies made by hand.
 sitejanitor-bridge.json
 *.token
+
+# Notes the research command (/sitejanitor-research) keeps in the project it runs in.
+.sitejanitor/

@@ -1,6 +1,6 @@
 /**
  * The port and the token, kept in one file outside every project, so the token cannot end up in Git:
- *   ~/.config/opencode/sitejanitor-bridge.json      { "port": 8765, "token": "..." }
+ *   ~/.config/opencode/sitejanitor-bridge.json      { "port": 8765, "token": "...", "builtInBrowser": "hide", "askFirst": true }
  *
  * The token is made once, the first time the plugin loads. The user copies it from this file into the
  * add-in's "OpenCode mode" settings (or puts the add-in's token here). It is never logged, never part of
@@ -18,6 +18,16 @@ export interface Settings {
   port: number
   /** Empty when there is none that can be used: then nobody is let in. */
   token: string
+  /**
+   * What becomes of the browser pane built into OpenCode Desktop (its browser_* tools). "hide": the model does not
+   * get them, so the user's own browser is the only one it can use. "keep": the model has both and chooses.
+   */
+  builtInBrowser: "hide" | "keep"
+  /**
+   * true: the user is asked before a click, typing, a key and JavaScript, also where OpenCode's own rules would
+   * let it through without a question (they do, unless the user wrote others). false: OpenCode's rules alone decide.
+   */
+  askFirst: boolean
   /** Where they are kept. */
   file: string
   /** What is wrong with them, in words for the user. */
@@ -42,6 +52,8 @@ function write(file: string, port: number, token: string) {
     about: "SiteJanitor Bridge (OpenCode plugin). Put this port and token into the SiteJanitor add-in: Settings, OpenCode mode. Keep the token to yourself.",
     port,
     token,
+    builtInBrowser: "hide",
+    askFirst: true,
   }
   writeFileSync(file, JSON.stringify(body, null, 2) + "\n", { mode: 0o600 })
 }
@@ -63,21 +75,25 @@ export function loadSettings(): Settings {
   const fromEnv = Number(process.env.SITEJANITOR_BRIDGE_PORT)
   const filePort = validPort(stored?.port) ? stored.port : DEFAULT_PORT
   const port = validPort(fromEnv) ? fromEnv : filePort
+  // Hidden unless the file says "keep": two browsers make a model choose, and it is the user's own that is wanted.
+  const builtInBrowser = stored?.builtInBrowser === "keep" ? "keep" : "hide"
+  // Asked unless the file says false, and nothing else than false counts.
+  const askFirst = stored?.askFirst !== false
 
-  if (unreadable) return { port, token: "", file, problem: `The settings file ${file} is not valid JSON. Fix it, or delete it and a new one with a new token is made.` }
+  if (unreadable) return { port, token: "", builtInBrowser, askFirst, file, problem: `The settings file ${file} is not valid JSON. Fix it, or delete it and a new one with a new token is made.` }
 
   const given = stored?.token
-  if (usableToken(given)) return { port, token: given, file }
+  if (usableToken(given)) return { port, token: given, builtInBrowser, askFirst, file }
   if (typeof given === "string" && given.trim() !== "") {
     // Somebody wrote this token: it is not replaced behind their back.
-    return { port, token: "", file, problem: `The token in ${file} is too short or has spaces in it: it needs at least ${MIN_TOKEN} characters. Nobody is let in until it is fixed.` }
+    return { port, token: "", builtInBrowser, askFirst, file, problem: `The token in ${file} is too short or has spaces in it: it needs at least ${MIN_TOKEN} characters. Nobody is let in until it is fixed.` }
   }
 
   const token = newToken()
   try {
     write(file, filePort, token)
   } catch (error) {
-    return { port, token: "", file, problem: `The settings file ${file} could not be written (${(error as Error)?.message ?? "unknown error"}), so there is no token.` }
+    return { port, token: "", builtInBrowser, askFirst, file, problem: `The settings file ${file} could not be written (${(error as Error)?.message ?? "unknown error"}), so there is no token.` }
   }
-  return { port, token, file }
+  return { port, token, builtInBrowser, askFirst, file }
 }

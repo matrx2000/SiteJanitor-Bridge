@@ -49,11 +49,11 @@ SiteJanitor Bridge is the OpenCode end of a connection with two ends:
 
 The model makes every decision; the add-in only carries out what it is asked.
 
-**Status:** the connection works, and the model can search the web, open pages and read them in
-your browser (`web_status`, `web_search`, `web_open`, `web_read`). The tools that click, type and
-take pictures come in the next phases (see [Tools](#tools)). The add-in's side ("OpenCode mode")
-is finished and its messages match the plugin's. The connection has been checked against the
-add-in in a real browser; the search, open and read tools so far against a stand-in for it.
+**Status:** finished. The model can search the web, open and read pages, list what is on a page,
+click, type, scroll, take data out of a page, run JavaScript in it and take a picture of it, all
+in your browser (see [Tools](#tools)), and research a question with sources. The add-in's side
+("OpenCode mode") is finished and its messages match the plugin's. Everything has been checked
+against the add-in in a real browser (Firefox).
 
 ## Warning: you are responsible for what your model does
 
@@ -153,8 +153,8 @@ A connection is turned away when:
 
 ## What happens on a tool call
 
-This is how `web_search`, `web_open` and `web_read` work today, and the design for the tools of
-the next phases. The permission question belongs to those: nothing that exists today acts on a page.
+Every tool works this way. The permission question in the middle is asked only before a click,
+before typing or a key, and before JavaScript runs.
 
 ```mermaid
 sequenceDiagram
@@ -198,17 +198,74 @@ a namespace `browser` of its own, for its built-in browser pane.
 | `web_status` | Says whether the browser is connected: `connected`, `disconnected`, `wrong token` or `not listening`, and what to do about it. When it is connected: whether the add-in may read pages, and which tabs are open. | no | works |
 | `web_search` | Searches the web in a tab of OpenCode's browser window and returns titles, URLs and snippets, without adverts. | no | works |
 | `web_open` | Opens a URL (`http` and `https` only) in a new tab of OpenCode's browser window. | no | works |
-| `web_read` | Returns a page's cleaned text in pieces of about 3,000 tokens, keeping headings, code, tables and links. Takes a tab, or a URL that it opens first. | no | works |
-| `web_elements` | Lists what can be clicked on the page, each with a short ID. | no | planned, phase 3 |
-| `web_act` | Clicks, types, scrolls, moves the cursor or presses a key. | yes | planned, phase 3 |
-| `web_extract` | Pulls data out of a page as JSON, by selector or by fields. | no | planned, phase 3 |
-| `web_run_js` | Runs JavaScript in the page and returns the result. | yes | planned, phase 3 |
-| `web_snapshot` | A screenshot of the page, if the model can read images. | no | planned, phase 4 |
-| Research command | Makes the model search, read up to 10 pages, keep notes in a file and answer with a URL for each claim. | no | planned, phase 5 |
+| `web_read` | Returns a page's cleaned text in pieces of about 3,000 tokens, keeping headings, code, tables and links. Takes a tab, or a URL that it opens first; with neither, the tab used last. | no | works |
+| `web_elements` | Lists the links, buttons and fields that are in the window now, each with a short id such as `e7`, and what a field holds. | no | works |
+| `web_act` | Clicks, types (also choosing from a drop-down list, and pressing Enter afterwards), presses a key, scrolls, moves the cursor over an element, or goes back a page. You watch a cursor do it. | yes, before a click, typing and a key; not before scrolling, moving the cursor and going back | works |
+| `web_extract` | Takes rows of data out of a page by CSS selector, with named fields, as JSON. | no | works |
+| `web_run_js` | Runs JavaScript in the page and returns its value and what it wrote to the console. | yes, every time | works |
+| `web_snapshot` | A picture of what the tab shows, for a model that can see images. It is also saved as a file, so a model can open it with its tool for reading files. | no | works |
+| `web_show` | Brings a tab to the front of OpenCode's browser window, so that you see the page the model is talking about. | no | works |
+| `web_close` | Closes a tab of OpenCode's browser window, or all of them. | no | works |
+
+A tool that is given no tab works in the tab that was used last.
+
+**Tabs.** Every page the model opens gets a tab. To keep them from piling up, the model is told
+to close a tab it is done with, a page that is open already is read in its tab and not opened a
+second time, and the add-in closes the oldest tab when there are more than 12. You can also say
+"close the tabs" at any time: `web_close` closes one or all of OpenCode's tabs, never yours.
+`web_show` brings a tab to the front of OpenCode's window; it cannot bring that window in front
+of your other windows, which only the browser or you can do.
+
+There are two commands:
+
+| Command | What it does |
+|---|---|
+| `/sitejanitor <what to do>` | Sends your words to the model with the order to do it in your browser. Alone, it asks whether the browser is connected. |
+| `/sitejanitor-research <question>` | Makes the model research the question in your browser: a few searches, at most 10 pages read, a note on each page in a file under `.sitejanitor/research/` in the project, and an answer with a URL behind every claim. The model in OpenCode does all of it, step by step; no second model is asked. |
 
 The tools work in a browser window of OpenCode's own, which the add-in opens with the first
 search or the first page. That window is where you watch the model work: the search tab is used
-again for every search, each opened page gets a tab, and at most 12 tabs are kept.
+again for every search, each opened page gets a tab, and at most 12 tabs are kept. The add-in
+opens that window without bringing it to the front, so it may lie behind your own browser
+window: look for a second browser window and put it where you can see it.
+
+### Making the model use your browser
+
+OpenCode has other ways to the web: its own `websearch` and `webfetch`, and in OpenCode Desktop a
+built-in browser pane. A model that has several picks one, and often not your browser. The
+plugin does three things about that:
+
+- **The command `/sitejanitor`.** `/sitejanitor find the latest PySide6 release notes` sends your
+  words to the model together with the order to do it in your browser, with the `web_` tools.
+  `/sitejanitor` alone asks whether the browser is connected.
+- **A note with every request.** It tells the model that your browser is connected through
+  SiteJanitor and that searching, opening, reading and using pages belongs there. It costs about
+  250 tokens a request.
+- **The built-in browser pane is switched off.** A call to it is refused, and the model is told
+  to use the `web_` tools. To have the pane back, set `"builtInBrowser": "keep"` in the
+  [settings file](#settings): the model then has both browsers and the note asks it to prefer yours.
+  The pane also has tools SiteJanitor has not (console, network, Lighthouse, performance traces):
+  `keep` is the choice when you need those.
+
+`websearch` and `webfetch` stay as they are: `webfetch` is the right tool for a raw file or an API.
+
+### Being asked first
+
+Before a click, before typing or a key, and before JavaScript runs, OpenCode asks you. The
+question names what is to be done and on which site, for example `click https://shop.example`,
+and comes with what the element is and the text to be typed. Scrolling, moving the cursor and
+going back a page are done without a question.
+
+- **"Always"** covers that kind of action on that site and no other: allowing clicks on one
+  site allows neither typing there nor clicks elsewhere. It holds until OpenCode is closed.
+- **OpenCode's own rules would not ask.** They let through what nobody wrote a rule for, a
+  click included. The plugin therefore has OpenCode ask all the same. To leave it to OpenCode's
+  rules alone, set `"askFirst": false` in the [settings file](#settings); the actions are
+  called `web_act` and `web_run_js` there.
+- **A rule that denies** is kept: the plugin only ever turns "allow" into "ask".
+- The add-in itself asks nothing: the question is OpenCode's.
+- In a run without a person (`opencode run` without `--auto`) the question is refused and the
+  model is told so.
 
 Rules the tools keep to: they work in tabs opened for OpenCode and leave your other tabs
 alone; a CAPTCHA is reported as `NEEDS_USER` and left to you; passwords are never typed, and
@@ -273,7 +330,9 @@ opens it. It looks like this:
 {
   "about": "SiteJanitor Bridge (OpenCode plugin). ...",
   "port": 8765,
-  "token": "kT3vQ9...your-own-token...x7Lw"
+  "token": "kT3vQ9...your-own-token...x7Lw",
+  "builtInBrowser": "hide",
+  "askFirst": true
 }
 ```
 
@@ -314,13 +373,28 @@ together, the second one answers `not listening`.
 
 ### 7. Watch it work
 
-Ask the model something that needs the web and name the browser, for example: "Search the web in
-my browser for the latest PySide6 release notes and read the first result." A second browser
-window opens: the search runs in its first tab and each page the model reads gets a tab of its
-own. Your own windows and tabs are left alone.
+Ask the model something that needs the web, with the command `/sitejanitor` in front:
 
-OpenCode has web tools of its own, which fetch pages without any browser. When nothing happens
-in the browser window, the model used one of those: see [Troubleshooting](#troubleshooting).
+```
+/sitejanitor search for the latest PySide6 release notes and read the first result
+```
+
+A second browser window opens: the search runs in its first tab and each page the model reads
+gets a tab of its own. Your own windows and tabs are left alone. The window opens behind the one
+you are in: bring it forward once and put it next to OpenCode.
+
+Then let it use a page, and research something:
+
+```
+/sitejanitor open en.wikipedia.org, type "suspension bridge" into the search field and read the article it finds
+/sitejanitor-research which version of PySide6 is the latest, and what changed in it?
+```
+
+Before it types or clicks, OpenCode asks you: see [Being asked first](#being-asked-first). On the
+page a teal cursor moves to the element first, so you see what is about to be clicked.
+
+Without the command the model is still told to use your browser, but a small model does not
+always listen: see [Making the model use your browser](#making-the-model-use-your-browser).
 
 ### Settings
 
@@ -328,6 +402,11 @@ in the browser window, the model used one of those: see [Troubleshooting](#troub
 |---|---|---|
 | Port | `port` in the settings file, or the environment variable `SITEJANITOR_BRIDGE_PORT` | 8765 |
 | Token | `token` in the settings file (see [step 4](#4-find-the-plugins-settings-file)). At least 16 characters, no spaces. Paste the add-in's token there, or delete the file to get a new one. | made on first start |
+| Built-in browser | `builtInBrowser` in the settings file: `"hide"` refuses the model's calls to the browser pane built into OpenCode Desktop, `"keep"` leaves it to the model. A change counts at once. | `"hide"` |
+| Being asked | `askFirst` in the settings file: `true` has OpenCode ask before a click, typing, a key and JavaScript; `false` leaves it to OpenCode's own rules, which allow them unless you wrote others. A change counts at once. | `true` |
+
+A settings file from an earlier version has no `builtInBrowser` and no `askFirst`: both then
+have their defaults. Add the lines to change them.
 
 ## Safety
 
@@ -338,7 +417,10 @@ the plugin itself does to keep the connection safe:
 - The token is never written to a log, never part of an address and never shown to the model.
 - A web page cannot connect: only a browser extension's origin is accepted, and it still needs the token.
 - Use a separate browser profile without personal logins. A web page can contain text that tries
-  to give the model instructions, and this setup will be able to click and run JavaScript.
+  to give the model instructions, and the model can click and run JavaScript. What a page says
+  reaches the model marked as the page's text, not as instructions, which helps and is no guarantee.
+- Read the permission question before you allow a click, typed text or JavaScript, and be sparing
+  with "always".
 
 ## Troubleshooting
 
@@ -350,11 +432,20 @@ the plugin itself does to keep the connection safe:
 | `wrong token` | An add-in tried to connect with another token. | Make both sides hold the same token ([step 5](#5-give-both-sides-the-same-token)): copy it from the settings file into the add-in, or from the add-in into the settings file. The add-in connects by itself within half a minute. |
 | `not listening` | The port is held by another program, usually a second OpenCode with this plugin. | Close the other one, or set another port in the settings file and in the add-in. |
 | The model answers without calling the tool | A small model sometimes makes up a tool result. | Look for the tool call in OpenCode's output. Ask again, or say "you must call the tool". |
-| The model finds things on the web, and nothing happens in the browser | It used OpenCode's own web tools, which fetch pages without a browser, and not `web_search` or `web_read`. | Look at which tool was called in OpenCode's output. Say "in my browser", or name the tool: "use web_search". |
+| The model says it opened a page, and you see nothing in the browser | OpenCode's browser window is behind your own: the add-in opens it without bringing it to the front. | Look for a second browser window (Alt+Tab, or the browser's button in the taskbar) and put it where you can see it. |
+| The model finds things on the web without `web_search` or `web_read` | It used OpenCode's own `websearch` or `webfetch`, which fetch pages without a browser. | Look at which tool was called in OpenCode's output. Put `/sitejanitor` in front of what you ask. |
+| "The browser built into OpenCode is switched off here" | The model called the built-in browser pane, which the plugin refuses. | Nothing: the model goes on with the `web_` tools. If you want the pane itself, set `"builtInBrowser": "keep"` in the settings file. |
+| `STALE_ELEMENT` | The model used an element id from a page that has changed since. Nothing was clicked. | Nothing: the model is told to list the elements again. |
+| `FORBIDDEN` | The model tried to type into a password field. | Type the password yourself in OpenCode's browser window. |
+| `BLOCKED` | The page does not let added JavaScript run (its Content-Security-Policy). | Nothing can be done on that page with `web_run_js`; `web_read`, `web_extract` and `web_act` still work. |
+| `NO_PICTURE` | The browser took no picture of the tab. | Do not leave OpenCode's browser window minimised. |
+| OpenCode asks before every click | That is the default. | Answer "always" for that site, or set `"askFirst": false` in the settings file. |
 | `NO_ACCESS` | The add-in may open pages but not read them. | In SiteJanitor, choose "On every site, automatically" on the Settings tab. `web_status` says whether this is so. |
 | `NEEDS_USER` | A check for robots (CAPTCHA) is in the way. | Solve it yourself in OpenCode's browser window, in the tab that came to the front, then let the model try again. |
 
-The plugin's own messages are in OpenCode's log, each starting with `[sitejanitor-bridge]`.
+The plugin writes its own messages, each starting with `[sitejanitor-bridge]`, to the error
+output of the OpenCode program. They show when OpenCode runs in a terminal; OpenCode Desktop does
+not keep them in its log file.
 
 ## The messages
 
@@ -377,13 +468,13 @@ project.
 
 | File | What is in it |
 |---|---|
-| `.opencode/plugins/sitejanitor-bridge/index.ts` | The plugin: tells OpenCode about the tools. |
-| `.opencode/plugins/sitejanitor-bridge/tools.ts` | The tools: what each asks the add-in for, and how the answer is written for the model. |
+| `.opencode/plugins/sitejanitor-bridge/index.ts` | The plugin: tells OpenCode about the tools, the commands and the note, asks for permission, and refuses the built-in browser. |
+| `.opencode/plugins/sitejanitor-bridge/tools.ts` | The tools: what each asks the add-in for, what the user is asked first, and how the answer is written for the model. Also the words of the commands and of the note. |
 | `.opencode/plugins/sitejanitor-bridge/bridge.ts` | The listener, the connection, requests and their answers. |
 | `.opencode/plugins/sitejanitor-bridge/protocol.ts` | The messages. The one file to change when the add-in's side is final. |
-| `.opencode/plugins/sitejanitor-bridge/settings.ts` | The port and the token. |
+| `.opencode/plugins/sitejanitor-bridge/settings.ts` | The port, the token and what becomes of the built-in browser. |
 | `test/bridge.test.ts` | Tests of the listener against a stand-in. |
-| `test/tools.test.ts` | Tests of the tools: what they ask for and what the model gets. |
+| `test/tools.test.ts` | Tests of the tools, the commands and the permission rule: what is asked for and what the model gets. |
 | `tools/standin-addon.ts` | A stand-in for the add-in, to try the plugin without a browser. |
 | `INTEGRATION_NOTES.md` | What was found in the add-in and in OpenCode before the work began. |
 | `assets/logo.svg` | The logo at the top of this page. |
@@ -398,6 +489,14 @@ plain Bun, so the tests need no other install. From this folder, in PowerShell:
 $env:BUN_BE_BUN = '1'
 & "$env:LOCALAPPDATA\Programs\ai.opencode.desktop\opencode-cli.exe" test ./test
 $env:BUN_BE_BUN = $null
+```
+
+To try the whole thing from a terminal, with the real browser connected, `opencode run` sends one
+message to the OpenCode that is running and prints every tool call (`--auto` answers the
+permission questions with yes; slash commands are not expanded there, so write the request out):
+
+```powershell
+& "$env:LOCALAPPDATA\Programs\ai.opencode.desktop\opencode-cli.exe" run --archived --auto --format json "Open example.com in my browser with web_open and read it with web_read."
 ```
 
 To try the plugin without a browser, start OpenCode in this folder and, in a second terminal, the

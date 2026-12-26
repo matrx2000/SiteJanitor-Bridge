@@ -92,6 +92,9 @@ test("the token is made once, kept in the file, and long enough", () => {
   // The port in the environment wins over the file's.
   expect(a.port).toBe(PORT)
   expect(JSON.parse(readFileSync(FILE, "utf8")).port).toBe(8765)
+  // A new file shows the choice, so it can be found.
+  expect(JSON.parse(readFileSync(FILE, "utf8")).builtInBrowser).toBe("hide")
+  expect(JSON.parse(readFileSync(FILE, "utf8")).askFirst).toBe(true)
   token = a.token
 })
 
@@ -278,6 +281,25 @@ test("a token that is too short lets nobody in, and is not replaced", async () =
   expect(await anyone.next()).toMatchObject({ type: "rejected", code: "NO_TOKEN" })
   await anyone.closed
   expect(JSON.parse(readFileSync(FILE, "utf8")).token).toBe("short")
+  writeFileSync(FILE, JSON.stringify({ port: 8765, token }))
+})
+
+test("the built-in browser is hidden unless the file says keep", () => {
+  expect(loadSettings().builtInBrowser).toBe("hide")
+  writeFileSync(FILE, JSON.stringify({ port: 8765, token, builtInBrowser: "keep" }))
+  expect(loadSettings().builtInBrowser).toBe("keep")
+  writeFileSync(FILE, JSON.stringify({ port: 8765, token, builtInBrowser: "something else" }))
+  expect(loadSettings().builtInBrowser).toBe("hide")
+  writeFileSync(FILE, JSON.stringify({ port: 8765, token }))
+})
+
+test("the user is asked before a click unless the file says false", () => {
+  expect(loadSettings().askFirst).toBe(true)
+  writeFileSync(FILE, JSON.stringify({ port: 8765, token, askFirst: false }))
+  expect(loadSettings().askFirst).toBe(false)
+  // Nothing but false switches it off.
+  writeFileSync(FILE, JSON.stringify({ port: 8765, token, askFirst: "no" }))
+  expect(loadSettings().askFirst).toBe(true)
   writeFileSync(FILE, JSON.stringify({ port: 8765, token }))
 })
 
