@@ -1,0 +1,312 @@
+<p align="center">
+  <img src="assets/logo.svg" width="112" height="112" alt="The SiteJanitor Bridge logo: a suspension bridge">
+</p>
+
+<h1 align="center">SiteJanitor Bridge</h1>
+
+<p align="center">
+  <strong>A real browser for the model in OpenCode.</strong>
+</p>
+
+<p align="center">
+  An OpenCode plugin that lets the model search the web, read pages and operate them<br>
+  in your own Firefox or Chrome, through the SiteJanitor add-in,<br>
+  with any LLM server OpenCode can use: Ollama, LM Studio, llama.cpp or another.
+</p>
+
+<p align="center">
+  <a href="#set-up"><strong>Set up</strong></a> &nbsp;·&nbsp;
+  <a href="#how-it-fits-together"><strong>How it works</strong></a> &nbsp;·&nbsp;
+  <a href="#tools"><strong>Tools</strong></a> &nbsp;·&nbsp;
+  <a href="#safety"><strong>Safety</strong></a> &nbsp;·&nbsp;
+  <a href="#troubleshooting"><strong>Troubleshooting</strong></a>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/OpenCode-v2-0d9488" alt="OpenCode version 2">
+  <img src="https://img.shields.io/badge/Firefox%20%C2%B7%20Chrome-through%20SiteJanitor-0d9488?logo=firefoxbrowser&logoColor=white" alt="Firefox and Chrome, through the SiteJanitor add-in">
+  <img src="https://img.shields.io/badge/model-any%20LLM%20server-334155" alt="Works with any LLM server">
+  <img src="https://img.shields.io/badge/listens%20on-127.0.0.1%20only-334155" alt="Listens on 127.0.0.1 only">
+  <img src="https://img.shields.io/badge/dependencies-none-334155" alt="No dependencies">
+  <img src="https://img.shields.io/badge/MCP%20server-not%20needed-334155" alt="No MCP server needed">
+</p>
+
+---
+
+> [!WARNING]
+> **You are responsible for what your model does.**
+> With this plugin a model in OpenCode works on the internet from your computer. Every search it makes and every page it opens goes out from your device and under your IP address: to a website, it is you who is visiting.
+>
+> Watch what it does while it works, and above all when you have let it work without asking. It is up to you to see that it does no damage and does not infringe anybody's rights or property, intellectual property included: copyright, a site's terms of use, other people's data. The authors of SiteJanitor Bridge and of SiteJanitor do not answer for what a model does with it, and the software comes without any warranty. [More below](#warning-you-are-responsible-for-what-your-model-does).
+
+SiteJanitor Bridge is the OpenCode end of a connection with two ends:
+
+| Part | What it does | Where |
+|---|---|---|
+| **SiteJanitor Bridge** (this plugin) | Gives the model in OpenCode the `web_*` tools, listens for the add-in and passes requests and answers between the two. | [.opencode/plugins/sitejanitor-bridge/](.opencode/plugins/sitejanitor-bridge/) |
+| **SiteJanitor add-in** (Firefox, Chrome) | Carries out each request in the browser: opens, reads, clicks, types. | the SiteJanitor project |
+
+The model makes every decision; the add-in only carries out what it is asked.
+
+**Status:** the connection works and one tool exists, `web_status`. The tools that search, read
+and operate pages come in the next phases (see [Tools](#tools)). The add-in's side of the
+connection ("OpenCode mode") is still being built, so the plugin has so far been checked against
+a stand-in for the add-in.
+
+## Warning: you are responsible for what your model does
+
+With this plugin a model acts on the internet from your computer. Every search it makes and every
+page it opens comes from your device and your IP address, in your browser, exactly as if you had
+done it yourself. Websites, your internet provider and anyone else who looks cannot tell the
+difference.
+
+- **Watch it while it works.** Keep the browser window in view. Stop the model in OpenCode the
+  moment it does something you did not ask for.
+- **You answer for the result.** If the model damages something, breaks a site's terms of use,
+  loads a site too heavily, or copies or uses other people's property, including text, images,
+  code and other intellectual property, in a way that is not allowed, that is on you, not on the
+  model and not on the authors of this plugin or of SiteJanitor.
+- **Do not leave it unattended.** Models, small local ones above all, make mistakes, misread pages
+  and can be steered by text on a web page that is written to look like instructions.
+- **Read the permission questions.** OpenCode asks before the model clicks, types or runs
+  JavaScript. Allow only what you understand, and be careful with "always allow".
+- **Keep it away from your accounts.** Use a separate browser profile without personal logins,
+  payment data or work accounts.
+
+The plugin is provided as it is, without any warranty. Use it only where you have the right to.
+
+## How it fits together
+
+```
+LLM server <-> OpenCode + this plugin <-> WebSocket (127.0.0.1) <-> SiteJanitor add-in <-> web page
+```
+
+The LLM server is whatever you run your model on: Ollama, LM Studio, llama.cpp, or any other
+provider OpenCode can use. The plugin does not talk to it and does not care which one it is, as
+long as the model can call tools.
+
+```mermaid
+flowchart LR
+  LLM["LLM server<br/>Ollama, LM Studio, llama.cpp<br/>or any other OpenCode can use"]
+  subgraph PC["Your computer"]
+    subgraph OC["OpenCode"]
+      Core["OpenCode<br/>chat, model calls,<br/>permission questions"]
+      Plugin["SiteJanitor Bridge<br/>(this plugin)<br/>web_* tools + listener"]
+    end
+    subgraph BR["Firefox or Chrome"]
+      BG["SiteJanitor add-in<br/>background script"]
+      CS["SiteJanitor add-in<br/>script inside the page"]
+      Page["Web page"]
+    end
+  end
+  Net(("Internet"))
+
+  LLM <-->|"prompts, tool calls"| Core
+  Core <-->|"runs a web_* tool,<br/>gets its result"| Plugin
+  Plugin <-->|"WebSocket on 127.0.0.1:8765<br/>token required"| BG
+  BG <-->|"extension messages"| CS
+  CS <-->|"reads, clicks, types"| Page
+  Page <--> Net
+```
+
+Who does what:
+
+| Part | Its job |
+|---|---|
+| Model (on your LLM server) | Makes every decision: what to search, which page to open, what to click. |
+| OpenCode | Runs the conversation, offers the `web_*` tools to the model, and asks you before a tool acts on a page. |
+| SiteJanitor Bridge (this plugin) | Defines the `web_*` tools, listens for the add-in, sends it requests and hands the answers back as tool results. |
+| SiteJanitor add-in | Carries out each request in the browser and answers. In this mode it calls no model and makes no decisions. |
+
+The plugin needs no MCP server, no hosted service and no second model. With a model that runs on
+your own computer, nothing leaves it except the web pages the browser loads.
+
+## How the two sides connect
+
+The plugin listens; the add-in connects to it and proves who it is with a token that both sides hold.
+
+```mermaid
+sequenceDiagram
+  participant P as Plugin (in OpenCode)
+  participant A as Add-in (in the browser)
+  Note over P: listens on 127.0.0.1:8765 only
+  A->>P: opens a WebSocket (origin: a browser extension)
+  A->>P: hello { version: 1, token, browser }
+  alt the token is right
+    P-->>A: welcome
+    Note over P,A: connected, requests may follow
+  else the token is wrong
+    P-->>A: rejected { code: BAD_TOKEN }
+    P--xA: closes the line (code 4401)
+    Note over A: tries again after 1 s, then longer, up to 30 s
+  end
+```
+
+A connection is turned away when:
+
+- it does not come from a browser extension (a web page or another program),
+- its token is wrong,
+- it speaks another version of the messages,
+- another browser is connected already (one at a time).
+
+## What happens on a tool call
+
+This is the design for the tools of the next phases. Today only `web_status` exists, and it
+answers from the plugin itself without asking the add-in.
+
+```mermaid
+sequenceDiagram
+  actor U as You
+  participant O as OpenCode
+  participant M as Model (LLM server)
+  participant P as Plugin
+  participant A as Add-in
+  participant W as Web page
+
+  U->>O: "Find the latest PySide6 release notes"
+  O->>M: your message + the web_* tools
+  M-->>O: call web_search { query }
+  O->>P: run web_search
+  opt tools that act on a page (web_act, web_run_js)
+    P->>O: may I?
+    O->>U: permission question
+    U-->>O: allow or refuse
+  end
+  P->>A: request { id, action, args }
+  A->>W: opens, reads, clicks
+  W-->>A: what it found
+  A-->>P: response { id, ok, result }
+  P-->>O: tool result
+  O->>M: tool result
+  M-->>O: the answer
+  O-->>U: the answer, with the URL
+```
+
+- A request gets 30 seconds unless it asks for another time (1 to 120 seconds).
+- When you stop the model in OpenCode, the plugin tells the add-in to stop that request.
+- When the browser closes or the connection drops, every waiting request fails at once.
+
+## Tools
+
+The tools are in the namespace `web`. They are not called `browser_*` because OpenCode Desktop has
+a namespace `browser` of its own, for its built-in browser pane.
+
+| Tool | What it does for the model | Asks you first | State |
+|---|---|---|---|
+| `web_status` | Says whether the browser is connected: `connected`, `disconnected`, `wrong token` or `not listening`, and what to do about it. | no | works |
+| `web_search` | Searches the web and returns titles, URLs and snippets. | no | planned, phase 2 |
+| `web_open` | Opens a URL (`http` and `https` only) in a tab owned by OpenCode. | no | planned, phase 2 |
+| `web_read` | Returns a page's cleaned text in pieces of about 3,000 tokens, keeping headings, code, tables and links. | no | planned, phase 2 |
+| `web_elements` | Lists what can be clicked on the page, each with a short ID. | no | planned, phase 3 |
+| `web_act` | Clicks, types, scrolls, moves the cursor or presses a key. | yes | planned, phase 3 |
+| `web_extract` | Pulls data out of a page as JSON, by selector or by fields. | no | planned, phase 3 |
+| `web_run_js` | Runs JavaScript in the page and returns the result. | yes | planned, phase 3 |
+| `web_snapshot` | A screenshot of the page, if the model can read images. | no | planned, phase 4 |
+| Research command | Makes the model search, read up to 10 pages, keep notes in a file and answer with a URL for each claim. | no | planned, phase 5 |
+
+Rules the tools will keep to: they work in tabs opened for OpenCode and leave your other tabs
+alone; a CAPTCHA is reported as `NEEDS_USER` and left to you; passwords are never typed, and
+cookies, saved passwords and password fields are never returned.
+
+## Set up
+
+Requires OpenCode v2 (checked with 2.6.7). No dependencies, nothing to install or build.
+
+1. **Load the plugin.**
+   - In this project: nothing to do. OpenCode loads `.opencode/plugins/sitejanitor-bridge/` by
+     itself when it is opened in this folder.
+   - In every project: add the folder to `plugins` in `~/.config/opencode/opencode.json`:
+     ```json
+     "plugins": ["C:/Users/you/Desktop/browser Plugin/.opencode/plugins/sitejanitor-bridge"]
+     ```
+2. **Get the token.** On its first start the plugin writes
+   `~/.config/opencode/sitejanitor-bridge.json`:
+   ```json
+   { "port": 8765, "token": "..." }
+   ```
+   The file is outside every project, so the token cannot end up in Git.
+3. **Tell the add-in.** In SiteJanitor's Settings, switch on "OpenCode mode" and enter the same
+   port and token. (This setting is part of the add-in work that is still under way.)
+4. **Check.** Ask the model in OpenCode to call `web_status`. It should answer `connected`.
+
+Settings:
+
+| What | Where | Default |
+|---|---|---|
+| Port | `port` in the settings file, or the environment variable `SITEJANITOR_BRIDGE_PORT` | 8765 |
+| Token | `token` in the settings file. At least 16 characters, no spaces. Delete the file to get a new one. | made on first start |
+
+## Safety
+
+Read the [warning](#warning-you-are-responsible-for-what-your-model-does) at the top first. What
+the plugin itself does to keep the connection safe:
+
+- The plugin listens on `127.0.0.1` only. Other computers cannot reach it.
+- The token is never written to a log, never part of an address and never shown to the model.
+- A web page cannot connect: only a browser extension's origin is accepted, and it still needs the token.
+- Use a separate browser profile without personal logins. A web page can contain text that tries
+  to give the model instructions, and this setup will be able to click and run JavaScript.
+
+## Troubleshooting
+
+`web_status` says what is wrong. Its first words are the state.
+
+| It says | Meaning | What to do |
+|---|---|---|
+| `disconnected` | The plugin is listening and no add-in is connected. | Open the browser. Switch on "OpenCode mode" in SiteJanitor with the port and token from the settings file. |
+| `wrong token` | An add-in tried to connect with another token. | Copy the token from the settings file into the add-in. It connects by itself within half a minute. |
+| `not listening` | The port is held by another program, usually a second OpenCode with this plugin. | Close the other one, or set another port in the settings file and in the add-in. |
+| The model answers without calling the tool | A small model sometimes makes up a tool result. | Look for the tool call in OpenCode's output. Ask again, or say "you must call the tool". |
+
+The plugin's own messages are in OpenCode's log, each starting with `[sitejanitor-bridge]`.
+
+## The messages
+
+JSON over the WebSocket. `hello`, `request` and `response` are fixed; the others follow the
+add-in's current draft and may change until its side is finished.
+
+| Direction | Message |
+|---|---|
+| add-in to plugin | `{ "type": "hello", "version": 1, "token": "...", "browser": "firefox" }` |
+| plugin to add-in | `{ "type": "welcome" }` |
+| plugin to add-in | `{ "type": "rejected", "code": "BAD_TOKEN", "message": "..." }` |
+| plugin to add-in | `{ "type": "request", "id": "42", "action": "read", "args": { "tabId": 7 }, "timeoutMs": 30000 }` |
+| add-in to plugin | `{ "type": "response", "id": "42", "ok": true, "result": {} }` |
+| add-in to plugin | `{ "type": "response", "id": "42", "ok": false, "error": { "code": "TIMEOUT", "message": "..." } }` |
+| plugin to add-in | `{ "type": "cancel", "id": "42" }` |
+| add-in to plugin | `{ "type": "ping" }` (a keepalive, not answered) |
+
+## Files
+
+| File | What is in it |
+|---|---|
+| `.opencode/plugins/sitejanitor-bridge/index.ts` | The plugin: its tools. |
+| `.opencode/plugins/sitejanitor-bridge/bridge.ts` | The listener, the connection, requests and their answers. |
+| `.opencode/plugins/sitejanitor-bridge/protocol.ts` | The messages. The one file to change when the add-in's side is final. |
+| `.opencode/plugins/sitejanitor-bridge/settings.ts` | The port and the token. |
+| `test/bridge.test.ts` | Tests of the listener against a stand-in. |
+| `tools/standin-addon.ts` | A stand-in for the add-in, to try the plugin without a browser. |
+| `INTEGRATION_NOTES.md` | What was found in the add-in and in OpenCode before the work began. |
+| `assets/logo.svg` | The logo at the top of this page. |
+| `assets/header.svg`, `assets/warning.svg` | A wide banner and a red warning box as pictures (not used on this page). |
+
+## Development
+
+Plugins run in Bun, which is built into OpenCode. With `BUN_BE_BUN=1` the OpenCode program acts as
+plain Bun, so the tests need no other install. From this folder, in PowerShell:
+
+```powershell
+$env:BUN_BE_BUN = '1'
+& "$env:LOCALAPPDATA\Programs\ai.opencode.desktop\opencode-cli.exe" test ./test
+$env:BUN_BE_BUN = $null
+```
+
+To try the plugin without a browser, start OpenCode in this folder and, in a second terminal, the
+stand-in. It connects with the token from the settings file and answers the action `echo`:
+
+```powershell
+$env:BUN_BE_BUN = '1'
+& "$env:LOCALAPPDATA\Programs\ai.opencode.desktop\opencode-cli.exe" tools/standin-addon.ts
+```
+
+Add `--wrong-token` or `--origin https://example.com` to see a connection turned away.

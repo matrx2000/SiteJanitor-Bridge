@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 250" width="1200" height="250" role="img" aria-label="Warning: you are responsible for what your model does">
+  <title>Warning: you are responsible for what your model does. The model acts on the internet from your computer, with your device and your IP address, as if you had done it yourself. Watch it while it works. Damage, broken terms of use and misuse of other people's property, including intellectual property, are your responsibility.</title>
+  <rect x="3" y="3" width="1194" height="244" rx="18" fill="#c62828" stroke="#7f0d0d" stroke-width="6"/>
+
+  <!-- Warning sign -->
+  <path d="M90 62 L150 172 H30 Z" fill="#ffffff" stroke="#ffffff" stroke-width="10" stroke-linejoin="round"/>
+  <rect x="84" y="94" width="12" height="44" rx="6" fill="#c62828"/>
+  <circle cx="90" cy="155" r="7.5" fill="#c62828"/>
+
+  <g font-family="'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif" fill="#ffffff">
+    <text x="190" y="66" font-size="33" font-weight="700">WARNING: you are responsible for what your model does</text>
+    <g font-size="21">
+      <text x="190" y="108">The model acts on the internet from your computer, with your device and your IP address,</text>
+      <text x="190" y="138">exactly as if you had done it yourself. Watch it while it works, and stop it when it goes wrong.</text>
+      <text x="190" y="178">Damage, broken terms of use and misuse of other people's property, including intellectual</text>
+      <text x="190" y="208">property, are your responsibility. Do not leave the model running unattended.</text>
+    </g>
+  </g>
+</svg>
