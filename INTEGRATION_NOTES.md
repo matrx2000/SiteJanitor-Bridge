@@ -3,7 +3,7 @@
 Read-only survey for the plan "let OpenCode control the browser through the existing add-in".
 Nothing was changed in either project.
 
-- Add-in: `C:\Users\ReneRadojcic\Desktop\SiteJanitor\addon` (SiteJanitor, built with WXT 0.21.5).
+- Add-in: the folder `addon` of the SiteJanitor project (built with WXT 0.21.5).
 - This folder: the OpenCode plugin. It was empty and is not a Git repository yet.
 - Read on 2026-12-26, about 22:10. Another session was changing the add-in at that time, so line
   numbers in the add-in are those of its working tree then, not of its last commit (`4a49a94`).
@@ -30,7 +30,7 @@ Nothing was changed in either project.
 | Version | `opencode v2.6.7` (v2, as required) |
 | Where | `%LOCALAPPDATA%\Programs\ai.opencode.desktop\opencode-cli.exe`, part of the desktop app. `opencode` is not on PATH. The file's version resource says 1.4.4: that is the Bun version, not OpenCode's. |
 | Runtime of plugins | Bun 1.4.4, compiled into the CLI. The plugin loader uses `Bun.plugin`, `Bun.resolveSync` and `import.meta.dir`. `Bun.serve` (HTTP and WebSocket) is present, so the listener needs no dependency. To be confirmed at the start of Phase 1 with `typeof Bun`. |
-| Global config | `~/.config/opencode/opencode.json`. Model `ollama/qwen4-fast`, context 32,768 tokens, image input declared. Two plugins are loaded from absolute folder paths (`LLM Whiteboard/opencode-plugin`, `OpenCode Memory/opencode-plugin`). |
+| Global config | `~/.config/opencode/opencode.json`. The model used for the checks is a small local one served by Ollama, with a context of 32,768 tokens and image input declared. Plugins can be loaded from absolute folder paths listed under `plugins`. |
 | `@opencode/plugin` | Not on disk: OpenCode supplies it at run time. Version 2.6.7 on npm matches; its types were read from a copy unpacked outside this project. |
 
 ### Plugin API, from the 2.6.7 types and the v2 docs
@@ -40,9 +40,9 @@ Nothing was changed in either project.
 - Loading: `.opencode/plugins/<name>/index.ts` loads by itself. A folder can also be listed under
   `plugins` in the config; a path there must name a folder, not a file. The root file is `server`,
   else `index`, with `.ts`, `.tsx` or `.js`.
-- Reload: the docs only describe `POST /api/location/reload`. The Memory plugin notes that OpenCode
-  reloads a plugin when a file in its folder changes (seen with 2.4.5), and the Whiteboard plugin
-  closes a server left by an earlier load. So the listener must survive, or be replaced on, a
+- Reload: the docs only describe `POST /api/location/reload`. Other plugins in use here show that
+  OpenCode reloads a plugin when a file in its folder changes (seen with 2.4.5), and that a plugin
+  may have to close a server left by an earlier load. So the listener must survive, or be replaced on, a
   second `setup` in the same process.
 - Tools: `await ctx.tool.transform((editor) => { editor.namespace({ name, description });
   editor.add({ name, description, input, options: { namespace, codemode }, execute }) })`.

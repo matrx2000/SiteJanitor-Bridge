@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <a href="#set-up"><strong>Set up</strong></a> &nbsp;·&nbsp;
+  <a href="#install"><strong>Install</strong></a> &nbsp;·&nbsp;
   <a href="#how-it-fits-together"><strong>How it works</strong></a> &nbsp;·&nbsp;
   <a href="#tools"><strong>Tools</strong></a> &nbsp;·&nbsp;
   <a href="#safety"><strong>Safety</strong></a> &nbsp;·&nbsp;
@@ -29,6 +29,7 @@
   <img src="https://img.shields.io/badge/listens%20on-127.0.0.1%20only-334155" alt="Listens on 127.0.0.1 only">
   <img src="https://img.shields.io/badge/dependencies-none-334155" alt="No dependencies">
   <img src="https://img.shields.io/badge/MCP%20server-not%20needed-334155" alt="No MCP server needed">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-0d9488" alt="Licence: MIT"></a>
 </p>
 
 ---
@@ -37,7 +38,7 @@
 > **You are responsible for what your model does.**
 > With this plugin a model in OpenCode works on the internet from your computer. Every search it makes and every page it opens goes out from your device and under your IP address: to a website, it is you who is visiting.
 >
-> Watch what it does while it works, and above all when you have let it work without asking. It is up to you to see that it does no damage and does not infringe anybody's rights or property, intellectual property included: copyright, a site's terms of use, other people's data. The authors of SiteJanitor Bridge and of SiteJanitor do not answer for what a model does with it, and the software comes without any warranty. [More below](#warning-you-are-responsible-for-what-your-model-does).
+> Watch what it does while it works, and above all when you have let it work without asking. It is up to you to see that it does no damage and does not infringe anybody's rights or property, intellectual property included: copyright, a site's terms of use, other people's data. The authors of SiteJanitor Bridge and of SiteJanitor do not answer for what a model does with it, and the software comes [without any warranty](LICENSE). [More below](#warning-you-are-responsible-for-what-your-model-does).
 
 SiteJanitor Bridge is the OpenCode end of a connection with two ends:
 
@@ -49,9 +50,9 @@ SiteJanitor Bridge is the OpenCode end of a connection with two ends:
 The model makes every decision; the add-in only carries out what it is asked.
 
 **Status:** the connection works and one tool exists, `web_status`. The tools that search, read
-and operate pages come in the next phases (see [Tools](#tools)). The add-in's side of the
-connection ("OpenCode mode") is still being built, so the plugin has so far been checked against
-a stand-in for the add-in.
+and operate pages come in the next phases (see [Tools](#tools)). The add-in's side ("OpenCode
+mode") is finished and its messages match the plugin's. The plugin has so far been checked
+against a stand-in for the add-in, not yet against the add-in in a real browser.
 
 ## Warning: you are responsible for what your model does
 
@@ -208,28 +209,78 @@ Rules the tools will keep to: they work in tabs opened for OpenCode and leave yo
 alone; a CAPTCHA is reported as `NEEDS_USER` and left to you; passwords are never typed, and
 cookies, saved passwords and password fields are never returned.
 
-## Set up
+## Install
 
-Requires OpenCode v2 (checked with 2.6.7). No dependencies, nothing to install or build.
+You need OpenCode v2 (checked with 2.6.7) and the SiteJanitor add-in in Firefox or Chrome. The
+plugin has no dependencies: there is nothing to build and nothing to `npm install`.
 
-1. **Load the plugin.**
-   - In this project: nothing to do. OpenCode loads `.opencode/plugins/sitejanitor-bridge/` by
-     itself when it is opened in this folder.
-   - In every project: add the folder to `plugins` in `~/.config/opencode/opencode.json`:
-     ```json
-     "plugins": ["C:/Users/you/Desktop/browser Plugin/.opencode/plugins/sitejanitor-bridge"]
-     ```
-2. **Get the token.** On its first start the plugin writes
-   `~/.config/opencode/sitejanitor-bridge.json`:
-   ```json
-   { "port": 8765, "token": "..." }
-   ```
-   The file is outside every project, so the token cannot end up in Git.
-3. **Tell the add-in.** In SiteJanitor's Settings, switch on "OpenCode mode" and enter the same
-   port and token. (This setting is part of the add-in work that is still under way.)
-4. **Check.** Ask the model in OpenCode to call `web_status`. It should answer `connected`.
+### 1. Get the plugin
 
-Settings:
+```
+git clone https://github.com/matrx2000/SiteJanitor-Bridge.git
+```
+
+The plugin itself is the folder `.opencode/plugins/sitejanitor-bridge` inside it.
+
+### 2. Tell OpenCode where it is
+
+Open OpenCode's settings file, `~/.config/opencode/opencode.json` (on Windows
+`C:\Users\<you>\.config\opencode\opencode.json`), and add the plugin's folder to the list
+`plugins`. Make the list if the file has none. Write the path with `/`, also on Windows:
+
+```json
+{
+  "plugins": [
+    "C:/Users/you/Desktop/SiteJanitor-Bridge/.opencode/plugins/sitejanitor-bridge"
+  ]
+}
+```
+
+Then close OpenCode and start it again. The plugin is now loaded in every project.
+
+Two other ways:
+
+- **One project only:** copy the folder `sitejanitor-bridge` into that project's
+  `.opencode/plugins/` folder. OpenCode loads it when it is opened there.
+- **Trying it out:** open OpenCode in the cloned `SiteJanitor-Bridge` folder. It loads the plugin
+  by itself, with nothing to set.
+
+### 3. Check that OpenCode has it
+
+Ask the model: "Call the tool web_status." The answer should begin with `disconnected` and name
+the port, 8765. That means the plugin is loaded and waits for the browser. If the model says it
+has no such tool, the path in step 2 is wrong or OpenCode was not started again.
+
+### 4. Copy the token
+
+On its first start the plugin made the file `~/.config/opencode/sitejanitor-bridge.json`:
+
+```json
+{ "port": 8765, "token": "..." }
+```
+
+Copy the value of `token`. The file is outside every project, so the token cannot end up in Git.
+
+### 5. Switch on OpenCode mode in SiteJanitor
+
+In the browser, open SiteJanitor, go to its **Settings** tab and find **OpenCode mode**:
+
+1. Tick **OpenCode mode**. Allow SiteJanitor on every site when it asks: without that it can open
+   pages for the model but not read them.
+2. **Port:** 8765, unless you changed it in the file.
+3. **Token:** paste the one from step 4.
+
+The card should now say "Connected to OpenCode." You can also do it the other way round: press
+*New token* and *Copy* in SiteJanitor, and put that token into the file in place of the old one.
+
+### 6. Check the connection
+
+Ask the model for `web_status` again. It should begin with `connected` and name the browser.
+
+Only one OpenCode at a time can hold the port. If the desktop app and a terminal OpenCode run
+together, the second one answers `not listening`.
+
+### Settings
 
 | What | Where | Default |
 |---|---|---|
@@ -262,8 +313,9 @@ The plugin's own messages are in OpenCode's log, each starting with `[sitejanito
 
 ## The messages
 
-JSON over the WebSocket. `hello`, `request` and `response` are fixed; the others follow the
-add-in's current draft and may change until its side is finished.
+JSON over the WebSocket. They are the same on both sides; the add-in's side, with every action
+and what it takes and gives back, is written down in `docs/opencode-bridge.md` of the SiteJanitor
+project.
 
 | Direction | Message |
 |---|---|

@@ -13,9 +13,9 @@
  *   plugin -> add-in   { "type": "cancel", "id": "42" }
  *   add-in -> plugin   { "type": "ping" }      a keepalive, not answered
  *
- * hello, request and response are the plan's. welcome, rejected, cancel, ping and timeoutMs follow the
- * add-in's draft; an add-in that knows only the plan's messages can ignore them.
- * The add-in's side is not final: when it is, this is the file to bring in line with it.
+ * These are the same messages as on the add-in's side (SiteJanitor: addon/src/lib/opencode.ts, and
+ * docs/opencode-bridge.md, which also lists every action). Compared with it on 2026-12-26: no difference.
+ * When the add-in's messages change, this is the file to bring in line with them.
  */
 
 export const PROTOCOL_VERSION = 1
